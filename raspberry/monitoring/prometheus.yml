@@ -32,7 +32,7 @@ scrape_configs:
   - job_name: jellyfin
     metrics_path: /metrics
     static_configs:
-      - targets: [127.0.0.1:8096]
+      - targets: [192.168.1.10:8096]
 
   - job_name: http-probes
     metrics_path: /probe
@@ -41,7 +41,7 @@ scrape_configs:
     static_configs:
       - targets:
           - http://127.0.0.1/admin/
-          - http://127.0.0.1:8096/health
+          - http://192.168.1.10:8096/health
           - http://127.0.0.1:3000/api/health
     relabel_configs:
       - source_labels: [__address__]

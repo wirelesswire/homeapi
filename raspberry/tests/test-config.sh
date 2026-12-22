@@ -33,7 +33,6 @@ grep -q '^home_dhcp_pool_size 231$' "${tmp_dir}/dhcp.prom"
 
 grep -Fq 'Skonfigurowano automatyczny failover' "${ROOT}/setup-home-services.sh"
 grep -Fq 'if exists "$ETH_INTERFACE" && carrier "$ETH_INTERFACE"' "${ROOT}/network-failover.sh"
-grep -Fq '[[ ! -d "$MEDIA_MOUNT_DIR" ]]' "${ROOT}/setup-home-services.sh"
 grep -Fq 'image: ghcr.io/google/cadvisor:v0.60.5' "${ROOT}/compose.yaml"
 grep -Fq 'http://127.0.0.1:8081/healthz' "${ROOT}/compose.yaml"
 grep -Fq 'GF_DATABASE_HIGH_AVAILABILITY: "false"' "${ROOT}/compose.yaml"

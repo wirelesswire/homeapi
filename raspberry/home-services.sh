@@ -32,7 +32,7 @@ diagnose() {
     [[ -n "$active_interface" ]] && ip -4 address show dev "$active_interface" || true
     ip -4 route show || true
     echo "=== Porty DNS/DHCP/monitoring ==="
-    sudo ss -lntup | awk 'NR == 1 || /:53 |:67 |:3000 |:8081 |:8096 |:9002 |:9090 |:9100 |:9115 |:9617 /'
+    sudo ss -lntup | awk 'NR == 1 || /:53 |:67 |:3000 |:8081 |:9002 |:9090 |:9100 |:9115 |:9617 /'
     echo "=== Grafana lokalnie ==="
     curl -fsS -v "http://127.0.0.1:${GRAFANA_PORT}/api/health" 2>&1 || true
     echo "=== Firewall ==="
@@ -43,7 +43,7 @@ diagnose() {
     echo "=== Ostatnie logi krytycznych uslug ==="
     "${COMPOSE[@]}" logs --tail=80 pihole tailscale prometheus grafana cadvisor
     echo "=== Healthchecki ==="
-    for container in pihole tailscale jellyfin prometheus grafana cadvisor; do
+    for container in pihole tailscale prometheus grafana cadvisor; do
         printf '%s: ' "$container"
         docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}brak{{end}}' "$container" 2>/dev/null || true
     done
@@ -94,7 +94,7 @@ case "${1:-}" in
         uninstall_stack
         cd /
         sudo rm -rf --one-file-system "$resolved_base"
-        echo "Usunieto ${BASE_DIR}. Montowane media nie zostaly usuniete."
+        echo "Usunieto ${BASE_DIR}."
         ;;
     *) usage; exit 2 ;;
 esac

@@ -11,7 +11,7 @@ source "$ENV_FILE"
 set +a
 
 fail() { printf '[!] %s\n' "$*" >&2; exit 1; }
-required=(PI_IP_CIDR PI_IP ROUTER_IP DHCP_START DHCP_END DHCP_NETMASK DHCP_LEASE_TIME UPSTREAM_DNS_1 UPSTREAM_DNS_2 TIMEZONE PIHOLE_PASSWORD GRAFANA_ADMIN_USER GRAFANA_ADMIN_PASSWORD TAILSCALE_HOSTNAME DHCP_HOST_1 DHCP_HOST_2 DHCP_HOST_3 MEDIA_MOUNT_DIR MEDIA_DISK_UUID MEDIA_DISK_TYPE JELLYFIN_HTTP_PORT JELLYFIN_HTTPS_PORT GRAFANA_PORT)
+required=(PI_IP_CIDR PI_IP ROUTER_IP DHCP_START DHCP_END DHCP_NETMASK DHCP_LEASE_TIME UPSTREAM_DNS_1 UPSTREAM_DNS_2 TIMEZONE PIHOLE_PASSWORD GRAFANA_ADMIN_USER GRAFANA_ADMIN_PASSWORD TAILSCALE_HOSTNAME DHCP_HOST_1 DHCP_HOST_2 DHCP_HOST_3 DHCP_HOST_4 GRAFANA_PORT)
 for name in "${required[@]}"; do
     [[ -n "${!name:-}" ]] || fail "Brak wymaganej wartosci: ${name}"
 done
@@ -20,7 +20,6 @@ for interface_name in "${ETH_INTERFACE:-eth0}" "${WLAN_INTERFACE:-wlan0}"; do
     [[ "$interface_name" =~ ^[[:alnum:]_.:-]+$ ]] || fail "Nazwa interfejsu zawiera niedozwolone znaki: ${interface_name}"
 done
 [[ "${BASE_DIR:-${HOME}/home-services}" == /* && "${BASE_DIR:-${HOME}/home-services}" != "/" && "${BASE_DIR:-}" != *[[:space:]]* ]] || fail "BASE_DIR musi byc bezpieczna sciezka absolutna bez spacji."
-[[ "$MEDIA_MOUNT_DIR" == /* && "$MEDIA_MOUNT_DIR" != "/" && "$MEDIA_MOUNT_DIR" != *[[:space:]]* ]] || fail "MEDIA_MOUNT_DIR musi byc sciezka absolutna bez spacji."
 
 validate_ip() {
     local ip=$1 octet
@@ -55,11 +54,10 @@ done
 [[ ${#PIHOLE_PASSWORD} -ge 12 && "$PIHOLE_PASSWORD" != "admin" && "$PIHOLE_PASSWORD" != REPLACE_* ]] || fail "PIHOLE_PASSWORD musi miec min. 12 znakow i nie moze byc wartoscia przykladowa."
 [[ "$GRAFANA_ADMIN_PASSWORD" == "admin" || ( ${#GRAFANA_ADMIN_PASSWORD} -ge 12 && "$GRAFANA_ADMIN_PASSWORD" != REPLACE_* ) ]] || fail "GRAFANA_ADMIN_PASSWORD musi byc testowym 'admin' albo miec min. 12 znakow i nie moze byc wartoscia przykladowa."
 [[ -z "${TAILSCALE_AUTHKEY:-}" || "$TAILSCALE_AUTHKEY" != *REPLACE_ME* ]] || fail "Uzupelnij TAILSCALE_AUTHKEY albo zostaw pusty dla istniejacego stanu/recznego logowania."
-[[ "${JELLYFIN_HTTP_PORT:-8096}" == "8096" && "${JELLYFIN_HTTPS_PORT:-8920}" == "8920" ]] || fail "Przy network_mode=host Jellyfin wymaga portow 8096 i 8920."
 [[ "${GRAFANA_PORT:-3000}" =~ ^[0-9]+$ ]] && (( GRAFANA_PORT >= 1 && GRAFANA_PORT <= 65535 )) || fail "Niepoprawny GRAFANA_PORT."
 
 declare -A seen_mac=() seen_ip=() seen_name=()
-for entry in "$DHCP_HOST_1" "$DHCP_HOST_2" "$DHCP_HOST_3"; do
+for entry in "$DHCP_HOST_1" "$DHCP_HOST_2" "$DHCP_HOST_3" "$DHCP_HOST_4"; do
     IFS=, read -r mac ip hostname lease extra <<< "$entry"
     [[ "$mac" =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ]] || fail "Niepoprawny MAC: ${mac}"
     validate_ip "$ip" || fail "Niepoprawny adres rezerwacji: ${ip}"

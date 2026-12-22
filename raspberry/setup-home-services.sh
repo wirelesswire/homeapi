@@ -128,7 +128,6 @@ remove_legacy_static_ip_service() {
 install_files() {
     sudo install -d -m 755 "$BASE_DIR" "$BASE_DIR/monitoring" \
         "$BASE_DIR/pihole/etc-pihole" "$BASE_DIR/tailscale/state" \
-        "$BASE_DIR/jellyfin/config" "$BASE_DIR/jellyfin/cache" \
         "$BASE_DIR/grafana" "$BASE_DIR/prometheus" "$BASE_DIR/monitoring/textfile"
     sudo cp "${SCRIPT_DIR}/compose.yaml" "$BASE_DIR/compose.yaml"
     sudo cp "${SCRIPT_DIR}/home-services.sh" "$BASE_DIR/home-services.sh"
@@ -140,27 +139,6 @@ install_files() {
     sudo chown -R 472:472 "$BASE_DIR/grafana"
     sudo chown -R 65534:65534 "$BASE_DIR/prometheus"
     ok "Pliki zainstalowane w ${BASE_DIR}."
-    return 0
-}
-
-ensure_media_disk_mount() {
-    require_command blkid
-    require_command findmnt
-    if [[ ! -d "$MEDIA_MOUNT_DIR" ]]; then
-        sudo mkdir -p "$MEDIA_MOUNT_DIR"
-    fi
-    if ! blkid -U "$MEDIA_DISK_UUID" >/dev/null 2>&1; then
-        info "Dysk UUID=${MEDIA_DISK_UUID} nie jest widoczny; Jellyfin wystartuje z pustym katalogiem mediow."
-        return 0
-    fi
-    local fstab_line="UUID=${MEDIA_DISK_UUID} ${MEDIA_MOUNT_DIR} ${MEDIA_DISK_TYPE} defaults,nofail,x-systemd.automount,uid=1000,gid=1000,umask=002 0 0"
-    if ! grep -Eq "^[^#]*UUID=${MEDIA_DISK_UUID}[[:space:]]+${MEDIA_MOUNT_DIR}[[:space:]]" /etc/fstab; then
-        sudo cp -a /etc/fstab /etc/fstab.home-services.bak
-        printf '%s\n' "$fstab_line" | sudo tee -a /etc/fstab >/dev/null
-    fi
-    if ! findmnt -rn "$MEDIA_MOUNT_DIR" >/dev/null 2>&1; then
-        sudo mount "$MEDIA_MOUNT_DIR" || info "Nie udalo sie zamontowac ${MEDIA_MOUNT_DIR}."
-    fi
     return 0
 }
 
@@ -261,28 +239,6 @@ EOF
     return 0
 }
 
-enable_jellyfin_metrics() {
-    local config="${BASE_DIR}/jellyfin/config/config/system.xml"
-    local attempt
-    for attempt in $(seq 1 30); do
-        [[ -f "$config" ]] && break
-        sleep 2
-    done
-    if [[ ! -f "$config" ]]; then
-        info "Jellyfin nie utworzyl jeszcze system.xml; metryki mozna wlaczyc ponownym uruchomieniem instalatora."
-        return 0
-    fi
-    if grep -q '<EnableMetrics>false</EnableMetrics>' "$config"; then
-        if sudo sed -i 's#<EnableMetrics>false</EnableMetrics>#<EnableMetrics>true</EnableMetrics>#' "$config" && \
-           sudo docker compose --env-file "$BASE_DIR/.env" -f "$BASE_DIR/compose.yaml" restart jellyfin; then
-            ok "Wlaczono natywne metryki Jellyfin."
-        else
-            info "Nie udalo sie automatycznie wlaczyc metryk Jellyfin; sam Jellyfin pozostaje uruchomiony."
-        fi
-    fi
-    return 0
-}
-
 scrub_tailscale_authkey() {
     [[ -n "${TAILSCALE_AUTHKEY:-}" ]] || return 0
     local attempt
@@ -366,7 +322,6 @@ verify_runtime() {
 main() {
     sudo rm -f /run/home-services-installing
     remove_legacy_static_ip_service
-    ensure_media_disk_mount
     install_files
     configure_network_failover
     install_tun_boot_support
@@ -396,13 +351,11 @@ main() {
     configure_grafana_firewall
     verify_runtime
     scrub_tailscale_authkey
-    enable_jellyfin_metrics
     warn_about_existing_dhcp
 
     local pi_ip="${PI_IP_CIDR%/*}"
     printf '\nGOTOWE\n'
     printf 'Pi-hole:  http://%s/admin/\n' "$pi_ip"
-    printf 'Jellyfin: http://%s:%s\n' "$pi_ip" "$JELLYFIN_HTTP_PORT"
     printf 'Grafana:  http://%s:%s\n' "$pi_ip" "$GRAFANA_PORT"
     printf '\nKolejnosc migracji DHCP:\n'
     printf '1. Sprawdz: %s diagnose\n' "$BASE_DIR/home-services.sh"

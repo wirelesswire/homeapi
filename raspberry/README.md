@@ -1,6 +1,6 @@
 # Home services na Raspberry Pi
 
-Stos uruchamia Pi-hole z DHCP, Tailscale, Jellyfin oraz monitoring Grafana/Prometheus. `systemd-networkd` utrzymuje jedno stale IP uslugowe i automatycznie przenosi je miedzy Ethernetem a Wi-Fi. Ethernet jest preferowany, a Wi-Fi przejmuje adres po utracie kabla.
+Stos uruchamia Pi-hole z DHCP, Tailscale oraz monitoring Grafana/Prometheus. Jellyfin działa na serwerze `192.168.1.10`; Prometheus na Pi tylko go monitoruje. `systemd-networkd` utrzymuje jedno stale IP uslugowe i automatycznie przenosi je miedzy Ethernetem a Wi-Fi. Ethernet jest preferowany, a Wi-Fi przejmuje adres po utracie kabla.
 
 ## Instalacja
 
