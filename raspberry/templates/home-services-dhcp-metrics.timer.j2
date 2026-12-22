@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Refresh Pi-hole DHCP metrics every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=10s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

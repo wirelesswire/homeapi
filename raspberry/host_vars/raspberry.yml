@@ -1,0 +1,24 @@
+# Non-secret configuration of the Pi. Passwords live only on the Pi in {{ base_dir }}/secrets.env.
+base_dir: /home/user/home-services
+eth_interface: eth0
+wlan_interface: wlan0
+
+# Only a /24 LAN is supported.
+pi_ip: 192.168.1.14
+router_ip: 192.168.1.1
+dhcp_start: 192.168.1.20
+dhcp_end: 192.168.1.250
+dhcp_lease_time: 24h
+upstream_dns:
+  - 1.1.1.1
+  - 8.8.8.8
+timezone: Europe/Warsaw
+
+dhcp_reservations:
+  - { mac: "10:5B:AD:A1:55:A9", ip: 192.168.1.15, name: laptop }
+  - { mac: "50:91:E3:21:BA:17", ip: 192.168.1.12, name: stacjonarny }
+  - { mac: "64:00:6A:0C:44:CB", ip: 192.168.1.10, name: serwer }
+
+grafana_admin_user: admin
+grafana_port: 3000
+tailscale_hostname: raspberry-home

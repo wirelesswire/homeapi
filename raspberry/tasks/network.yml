@@ -1,0 +1,53 @@
+# The failover service moves the static address between Ethernet and Wi-Fi. It is never restarted here,
+# because that would drop the SSH session running this playbook; changes take effect after a reboot.
+- name: Find network interfaces
+  ansible.builtin.stat:
+    path: /sys/class/net/{{ item }}
+  loop: ["{{ eth_interface }}", "{{ wlan_interface }}"]
+  register: interfaces
+
+- name: Require at least one network interface
+  ansible.builtin.assert:
+    quiet: true
+    that: interfaces.results | selectattr('stat.exists') | list | length > 0
+    fail_msg: Nie znaleziono {{ eth_interface }} ani {{ wlan_interface }}.
+
+- name: Disable DHCP client on interfaces managed by the failover service
+  ansible.builtin.template:
+    src: templates/interface.network.j2
+    dest: /etc/systemd/network/05-home-services-{{ item.item }}.network
+    mode: "0644"
+  loop: "{{ interfaces.results | selectattr('stat.exists') | list }}"
+  loop_control:
+    label: "{{ item.item }}"
+  register: networkd_files
+
+- name: Install failover script
+  ansible.builtin.copy:
+    src: network-failover.sh
+    dest: /usr/local/sbin/home-services-network.sh
+    mode: "0755"
+  register: failover_script
+
+- name: Install failover units
+  ansible.builtin.template:
+    src: templates/{{ item }}.j2
+    dest: /etc/systemd/system/{{ item }}
+    mode: "0644"
+  loop:
+    - home-services-network.service
+    - home-services-network-monitor.service
+  register: failover_units
+
+- name: Enable failover units
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    daemon_reload: true
+  loop:
+    - home-services-network.service
+    - home-services-network-monitor.service
+
+- name: Remember that network changes need a reboot
+  ansible.builtin.set_fact:
+    network_reboot_needed: "{{ networkd_files is changed or failover_script is changed or failover_units is changed }}"

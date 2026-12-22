@@ -2,54 +2,35 @@
 
 Stos uruchamia Pi-hole z DHCP, Tailscale oraz monitoring Grafana/Prometheus. Jellyfin działa na serwerze `192.168.1.10`; Prometheus na Pi tylko go monitoruje. `systemd-networkd` utrzymuje jedno stale IP uslugowe i automatycznie przenosi je miedzy Ethernetem a Wi-Fi. Ethernet jest preferowany, a Wi-Fi przejmuje adres po utracie kabla.
 
-## Instalacja
+## Konfiguracja
 
-Pierwsza instalacja wymaga tylko lokalnego pliku `.env` z hasłami. Plik jest ignorowany przez Git, więc kolejne aktualizacje go nie nadpisują.
-Wersje obrazów są przypięte bezpośrednio w wersjonowanym `compose.yaml`, dlatego aktualizacja nie wymaga synchronizowania ich z lokalnym `.env`.
+Całą konfigurację Pi opisuje Ansible: adresy, pula DHCP i rezerwacje są w `host_vars/raspberry.yml`. Ansible generuje z nich `.env` na Pi, więc tego pliku nie edytuje się ręcznie. Hasła są tylko na Pi, w `/home/user/home-services/secrets.env` (root, chmod 600). Ansible ich nie zapisuje i nie ma ich w repo; wzór jest w `secrets.env.example`.
+
+Playbook uruchamia się na samym Pi, lokalnie. Jednorazowo:
 
 ```bash
-cd raspberry
-cp .env.example .env
-chmod 600 .env
-nano .env
-bash ./validate-config.sh .env
-bash ./setup-home-services.sh
+sudo apt install ansible-core
 ```
 
-Pierwsze pobieranie obrazów pokazuje postęp w terminalu i nie ma krótkiego limitu czasu; na wolniejszym łączu może potrwać kilkanaście minut.
+Wdrożenie albo aktualizacja (pierwsze polecenie tylko pokazuje różnice, niczego nie zmienia):
 
-Ustaw dwa rozne dlugie hasla i opcjonalny klucz Tailscale. Interfejsy `eth0` i `wlan0` sa wykrywane automatycznie; ich nazwy zmieniaj tylko na nietypowym sprzecie. Hasla zawierajace znaki specjalne zapisz w pojedynczych cudzyslowach. Po udanym logowaniu instalator automatycznie wyczyści klucz Tailscale z `.env`. Dla pierwszego logowania bez klucza wykonaj po starcie:
+```bash
+cd ~/homeapi && git pull && cd raspberry
+ansible-playbook site.yml -c local -K --check --diff
+ansible-playbook site.yml -c local -K
+```
+
+`-K` pyta o hasło sudo. Kontenery z niezmienioną konfiguracją nie są restartowane. Zmiany sieci (failover Ethernet/Wi-Fi) zaczynają działać dopiero po `sudo reboot`, żeby nie zerwać sesji SSH; playbook mówi, kiedy restart jest potrzebny.
+
+Przy pierwszym uruchomieniu na starszej instalacji playbook sam przenosi hasła z dawnego `.env` do `secrets.env`. Na czystym Pi trzeba najpierw utworzyć `secrets.env` ze wzoru. Dla pierwszego logowania Tailscale bez klucza wykonaj po starcie:
 
 ```bash
 docker exec -it tailscale tailscale up --accept-dns=false --hostname=raspberry-home
 ```
 
-Po potwierdzeniu działania Pi-hole wyłącz DHCP w Funboxie i odnów dzierżawy klientów. W jednej podsieci powinien działać tylko jeden serwer DHCP.
+### DHCP obok Funboxa
 
-## Aktualizacja istniejącej instalacji
-
-Nie edytuj ręcznie plików w `/etc/systemd/network` ani ustawień interfejsu w `.env`. Instalator sam usuwa starszą konfigurację zarządzaną przez ten projekt i wykrywa `eth0` oraz `wlan0`. Nie przeładowuje sieci podczas sesji SSH; konfiguracja zaczyna działać dopiero po restarcie, preferując Ethernet z automatycznym powrotem na Wi-Fi.
-
-```bash
-cd ~/homeapi
-git pull
-cd raspberry
-bash ./setup-home-services.sh
-sudo reboot
-```
-
-Stary wpis `INTERFACE=eth0` w istniejącym `.env` jest ignorowany i nie trzeba go usuwać.
-Instalator automatycznie migruje też historyczną literówkę rezerwacji PC `50:91:E2:...` na rzeczywisty MAC `50:91:E3:...` i adres `192.168.1.12`.
-
-Po tej migracji klient Windows musi poprosić o nową dzierżawę:
-
-```powershell
-ipconfig /release
-ipconfig /renew
-ipconfig /all
-```
-
-Oczekiwany adres to `192.168.1.12`, a pole `DHCP Server` powinno wskazywać `192.168.1.14`. Jeśli wskazuje `192.168.1.1`, DHCP w Funboxie nadal odpowiada i musi zostać wyłączone po potwierdzeniu działania Pi-hole.
+DHCP w Funboxie nie da się wyłączyć. Jego pula jest zawężona do `192.168.1.2–192.168.1.3`, a oba adresy są przypisane na stałe do nieistniejących MAC (`02:00:00:00:00:02`, `02:00:00:00:00:03`), więc Funbox nie ma czego zaoferować. Pi-hole jest `dhcp-authoritative`, ma `rapid-commit` i loguje DHCP. Jeśli klient dostał adres z Funboxa, `ipconfig /all` pokaże `DHCP Server: 192.168.1.1`.
 
 ## Administracja
 
@@ -64,15 +45,16 @@ sudo ~/home-services/home-services.sh uninstall
 sudo ~/home-services/home-services.sh purge
 ```
 
-`uninstall` usuwa usługi systemd i kontenery, ale zachowuje dane. `purge` wymaga wpisania `USUN-DANE` i usuwa katalog deploymentu; katalog mediów pozostaje nietknięty.
+`uninstall` usuwa usługi systemd i kontenery, ale zachowuje dane. `purge` wymaga wpisania `USUN-DANE` i usuwa katalog deploymentu.
 
 Grafana jest dostępna na `http://192.168.1.14:3000`. Prometheus i exportery nasłuchują wyłącznie na loopbackie hosta.
 
-## Testy statyczne
+## Testy
 
 ```bash
 bash -n ./*.sh monitoring/*.sh tests/*.sh
 bash ./tests/test-config.sh
-docker compose --env-file .env.example -f compose.yaml config --quiet
-shellcheck ./*.sh monitoring/*.sh tests/*.sh
+bash ./tests/test-validate.sh
+ansible-playbook site.yml --syntax-check
+ansible-lint site.yml tests/validate.yml
 ```

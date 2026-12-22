@@ -3,3 +3,4 @@
 zig-out
 zig.lock
 raspberry/.env
+raspberry/secrets.env

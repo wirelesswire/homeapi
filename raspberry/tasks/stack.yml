@@ -1,0 +1,118 @@
+- name: Create deployment directories
+  ansible.builtin.file:
+    path: "{{ base_dir }}/{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner | default(omit) }}"
+    group: "{{ item.owner | default(omit) }}"
+    mode: "{{ item.mode | default('0755') }}"
+  loop:
+    - { path: "" }
+    - { path: monitoring }
+    - { path: monitoring/textfile }
+    - { path: pihole/etc-pihole }
+    - { path: tailscale/state, mode: "0700" }
+    - { path: grafana, owner: "472" }
+    - { path: prometheus, owner: "65534" }
+  loop_control:
+    label: "{{ base_dir }}/{{ item.path }}"
+
+# Passwords never pass through the repo or the control node. An older install kept them in .env,
+# so move them out once before .env is rewritten below.
+- name: Move passwords from an older .env into secrets.env
+  ansible.builtin.shell: |
+    set -euo pipefail
+    umask 077
+    grep -E '^(PIHOLE_PASSWORD|GRAFANA_ADMIN_PASSWORD|TAILSCALE_AUTHKEY)=' .env > secrets.env
+  args:
+    chdir: "{{ base_dir }}"
+    creates: "{{ base_dir }}/secrets.env"
+    removes: "{{ base_dir }}/.env"
+    executable: /bin/bash
+
+- name: Count passwords in secrets.env
+  ansible.builtin.command: grep -cE '^(PIHOLE_PASSWORD|GRAFANA_ADMIN_PASSWORD)=.+' {{ base_dir }}/secrets.env
+  register: secret_count
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# In check mode on an older install the move above is only simulated, so the file may not exist yet.
+- name: Require passwords in secrets.env
+  ansible.builtin.assert:
+    quiet: true
+    that: secret_count.stdout == '2'
+    fail_msg: >-
+      Brakuje {{ base_dir }}/secrets.env z PIHOLE_PASSWORD i GRAFANA_ADMIN_PASSWORD.
+      Skopiuj secrets.env.example na Pi, uzupelnij i ustaw chmod 600.
+  when: not (ansible_check_mode and secret_count.rc == 2)
+
+- name: Install compose file
+  ansible.builtin.copy:
+    src: compose.yaml
+    dest: "{{ base_dir }}/compose.yaml"
+    mode: "0644"
+  notify: Apply stack
+
+- name: Install control script
+  ansible.builtin.copy:
+    src: home-services.sh
+    dest: "{{ base_dir }}/home-services.sh"
+    mode: "0755"
+
+- name: Install monitoring configuration
+  ansible.builtin.copy:
+    src: monitoring/
+    dest: "{{ base_dir }}/monitoring/"
+    mode: preserve
+  notify: Restart monitoring
+
+- name: Render .env
+  ansible.builtin.template:
+    src: templates/env.j2
+    dest: "{{ base_dir }}/.env"
+    mode: "0600"
+    backup: true
+  notify: Apply stack
+
+- name: Load TUN module at boot
+  ansible.builtin.copy:
+    content: "tun\n"
+    dest: /etc/modules-load.d/home-services-tun.conf
+    mode: "0644"
+
+- name: Install stack units
+  ansible.builtin.template:
+    src: templates/{{ item }}.j2
+    dest: /etc/systemd/system/{{ item }}
+    mode: "0644"
+  loop:
+    - home-services.service
+    - home-services-dhcp-metrics.service
+    - home-services-dhcp-metrics.timer
+
+- name: Enable and start stack units
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  loop:
+    - home-services.service
+    - home-services-dhcp-metrics.timer
+
+- name: Check whether UFW is active
+  ansible.builtin.command: ufw status
+  register: ufw_status
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Allow Grafana from LAN and Tailscale
+  ansible.builtin.command: >-
+    ufw allow {{ item.rule }} to any port {{ grafana_port }} proto tcp comment '{{ item.comment }}'
+  loop:
+    - { rule: "from {{ pi_ip.split('.')[:3] | join('.') }}.0/24", comment: home-services Grafana LAN }
+    - { rule: in on tailscale0, comment: home-services Grafana Tailscale }
+  register: ufw_rule
+  changed_when: "'Skipping' not in ufw_rule.stdout"
+  when: "ufw_status.stdout is search('Status: active')"

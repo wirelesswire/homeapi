@@ -1,0 +1,14 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Monitor Ethernet/Wi-Fi failover for home-services
+Requires=home-services-network.service
+After=home-services-network.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/home-services-network.sh monitor {{ base_dir }}/.env
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

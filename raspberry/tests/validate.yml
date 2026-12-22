@@ -1,0 +1,10 @@
+# Runs locally and touches nothing; tests/test-validate.sh feeds it broken values with -e.
+- name: Validate host_vars/raspberry.yml
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../host_vars/raspberry.yml
+  tasks:
+    - name: Validate configuration
+      ansible.builtin.import_tasks: ../tasks/validate.yml

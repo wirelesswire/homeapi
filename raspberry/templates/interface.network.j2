@@ -1,0 +1,11 @@
+# {{ ansible_managed }}. IPv4 is assigned by home-services-network.service.
+[Match]
+Name={{ item.item }}
+
+[Network]
+DHCP=no
+LinkLocalAddressing=ipv6
+IPv6AcceptRA=yes
+
+[Link]
+RequiredForOnline=no

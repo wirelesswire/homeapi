@@ -1,0 +1,52 @@
+# Run on the Pi:  ansible-playbook site.yml -c local -K   (add --check --diff to preview)
+- name: Home services on the Raspberry Pi
+  hosts: raspberry
+  become: true
+  gather_facts: false
+  vars:
+    compose_args: --env-file {{ base_dir }}/.env --env-file {{ base_dir }}/secrets.env -f {{ base_dir }}/compose.yaml
+
+  tasks:
+    - name: Validate configuration
+      ansible.builtin.import_tasks: tasks/validate.yml
+
+    - name: Configure Ethernet/Wi-Fi failover
+      ansible.builtin.import_tasks: tasks/network.yml
+
+    - name: Deploy the container stack
+      ansible.builtin.import_tasks: tasks/stack.yml
+
+    - name: Apply pending stack changes before checks
+      ansible.builtin.meta: flush_handlers
+
+    - name: Wait for Grafana
+      ansible.builtin.uri:
+        url: http://127.0.0.1:{{ grafana_port }}/api/health
+      register: grafana_health
+      until: grafana_health.status == 200
+      retries: 30
+      delay: 2
+      check_mode: false
+
+    - name: Query Pi-hole
+      ansible.builtin.command: dig +short +time=2 +tries=3 @127.0.0.1 pi.hole A
+      register: pihole_answer
+      changed_when: false
+      failed_when: pihole_answer.stdout_lines != [pi_ip]
+      check_mode: false
+
+    - name: Network changes wait for a reboot
+      ansible.builtin.debug:
+        msg: Zmieniono konfiguracje sieci; zacznie dzialac po `sudo reboot`.
+      when: network_reboot_needed | bool
+
+  handlers:
+    - name: Apply stack
+      # `up -d` recreates only changed containers, so DNS/DHCP keep running when only Grafana changes.
+      ansible.builtin.command: docker compose {{ compose_args }} up -d --remove-orphans
+      changed_when: true
+
+    - name: Restart monitoring
+      # Config files are bind-mounted, so the containers have to re-read them.
+      ansible.builtin.command: docker compose {{ compose_args }} restart prometheus blackbox-exporter grafana
+      changed_when: true

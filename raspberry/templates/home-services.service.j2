@@ -1,0 +1,20 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Home services Docker Compose stack
+Requires=docker.service home-services-network.service
+Wants=network-online.target
+After=docker.service home-services-network.service network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory={{ base_dir }}
+ExecStartPre=/sbin/modprobe tun
+ExecStartPre=/usr/bin/test -c /dev/net/tun
+ExecStart=/usr/bin/docker compose {{ compose_args }} up -d --remove-orphans
+ExecStop=/usr/bin/docker compose {{ compose_args }} down --remove-orphans
+TimeoutStartSec=0
+TimeoutStopSec=120
+
+[Install]
+WantedBy=multi-user.target

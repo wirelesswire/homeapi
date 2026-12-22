@@ -4,7 +4,7 @@ set -Eeuo pipefail
 
 BASE_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="${BASE_DIR}/.env"
-COMPOSE=(docker compose --env-file "$ENV_FILE" -f "${BASE_DIR}/compose.yaml")
+COMPOSE=(docker compose --env-file "$ENV_FILE" --env-file "${BASE_DIR}/secrets.env" -f "${BASE_DIR}/compose.yaml")
 
 [[ -f "$ENV_FILE" && -f "${BASE_DIR}/compose.yaml" ]] || { echo "Nie znaleziono deploymentu w ${BASE_DIR}." >&2; exit 1; }
 set -a

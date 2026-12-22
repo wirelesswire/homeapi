@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Export Pi-hole DHCP lease metrics for node_exporter
+After=home-services.service
+
+[Service]
+Type=oneshot
+Environment=DHCP_START={{ dhcp_start }} DHCP_END={{ dhcp_end }}
+ExecStart={{ base_dir }}/monitoring/dhcp-metrics.sh {{ base_dir }}/pihole/etc-pihole/dhcp.leases {{ base_dir }}/monitoring/textfile/dhcp.prom
+User=root

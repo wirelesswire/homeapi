@@ -1,0 +1,43 @@
+- name: Check addresses and the DHCP pool
+  vars:
+    prefix: "{{ pi_ip.split('.')[:3] | join('.') }}"
+    addresses: "{{ [pi_ip, router_ip, dhcp_start, dhcp_end] + dhcp_reservations | map(attribute='ip') | list }}"
+    start: "{{ dhcp_start.split('.')[3] | int }}"
+    end: "{{ dhcp_end.split('.')[3] | int }}"
+    octet: ([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - addresses | select('match', '^' ~ (prefix | regex_escape) ~ '\.' ~ octet ~ '$') | list | length == addresses | length
+      - start | int <= end | int
+      - (pi_ip.split('.')[3] | int) < start | int or (pi_ip.split('.')[3] | int) > end | int
+      - (router_ip.split('.')[3] | int) < start | int or (router_ip.split('.')[3] | int) > end | int
+      - dhcp_lease_time is match('^[1-9][0-9]*[mhdw]$')
+    fail_msg: >-
+      Adresy musza byc w podsieci {{ prefix }}.0/24, pula {{ dhcp_start }}-{{ dhcp_end }} uporzadkowana
+      i bez adresu Pi ani routera, a dhcp_lease_time w formacie np. 24h.
+
+- name: Check DHCP reservations
+  vars:
+    macs: "{{ dhcp_reservations | map(attribute='mac') | map('lower') | list }}"
+    ips: "{{ dhcp_reservations | map(attribute='ip') | list }}"
+    names: "{{ dhcp_reservations | map(attribute='name') | map('lower') | list }}"
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - macs | select('match', '^([0-9a-f]{2}:){5}[0-9a-f]{2}$') | list | length == macs | length
+      - names | select('match', '^[a-z0-9-]+$') | list | length == names | length
+      - macs | unique | length == macs | length
+      - ips | unique | length == ips | length
+      - names | unique | length == names | length
+      - pi_ip not in ips and router_ip not in ips
+    fail_msg: Rezerwacje DHCP musza miec poprawne i unikalne MAC, IP oraz nazwy i nie moga zajmowac adresu Pi ani routera.
+
+- name: Check paths and interface names
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - base_dir is match('^/[^ ]+$') and base_dir != '/'
+      - eth_interface is match('^[A-Za-z0-9_.:-]+$')
+      - wlan_interface is match('^[A-Za-z0-9_.:-]+$')
+    fail_msg: base_dir musi byc sciezka absolutna bez spacji, a nazwy interfejsow bez znakow specjalnych.

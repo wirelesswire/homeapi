@@ -27,11 +27,8 @@ services:
       FTLCONF_dhcp_logging: "true"
       FTLCONF_misc_etc_dnsmasq_d: "false"
       FTLCONF_misc_dnsmasq_lines: ""
-      FTLCONF_dhcp_hosts: |-
-        ${DHCP_HOST_1}
-        ${DHCP_HOST_2}
-        ${DHCP_HOST_3}
-        ${DHCP_HOST_4}
+      # Newline-separated; .env carries them as one double-quoted value with \n escapes.
+      FTLCONF_dhcp_hosts: ${DHCP_HOSTS}
     volumes:
       - ./pihole/etc-pihole:/etc/pihole
     cap_add:

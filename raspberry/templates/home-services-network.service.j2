@@ -1,0 +1,15 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Select Ethernet or Wi-Fi for the home-services address
+After=systemd-networkd.service wpa_supplicant.service
+Before=network-online.target home-services.service
+Wants=systemd-networkd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/home-services-network.sh once {{ base_dir }}/.env
+RemainAfterExit=yes
+TimeoutStartSec=100
+
+[Install]
+WantedBy=multi-user.target
