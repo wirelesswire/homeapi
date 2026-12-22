@@ -46,6 +46,14 @@
       Skopiuj secrets.env.example na Pi, uzupelnij i ustaw chmod 600.
   when: not (ansible_check_mode and secret_count.rc == 2)
 
+- name: Keep secrets.env readable only by root
+  ansible.builtin.file:
+    path: "{{ base_dir }}/secrets.env"
+    owner: root
+    group: root
+    mode: "0600"
+  when: secret_count.rc != 2
+
 - name: Install compose file
   ansible.builtin.copy:
     src: compose.yaml
@@ -71,7 +79,6 @@
     src: templates/env.j2
     dest: "{{ base_dir }}/.env"
     mode: "0600"
-    backup: true
   notify: Apply stack
 
 - name: Load TUN module at boot
