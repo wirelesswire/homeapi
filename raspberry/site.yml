@@ -29,7 +29,7 @@
       check_mode: false
 
     - name: Query Pi-hole
-      ansible.builtin.command: dig +short +time=2 +tries=3 @127.0.0.1 pi.hole A
+      ansible.builtin.command: dig +short +time=2 +tries=3 @{{ pi_ip }} pi.hole A
       register: pihole_answer
       changed_when: false
       # Pi-hole may have just been recreated by the handler and still be starting.

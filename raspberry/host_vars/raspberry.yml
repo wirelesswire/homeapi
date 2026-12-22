@@ -1,4 +1,8 @@
 # Non-secret configuration of the Pi. Passwords live only on the Pi in {{ base_dir }}/secrets.env.
+
+# Ubuntu 25.10 defaults to sudo-rs, whose password prompt Ansible does not recognise.
+ansible_become_exe: sudo.ws
+
 base_dir: /home/user/home-services
 eth_interface: eth0
 wlan_interface: wlan0

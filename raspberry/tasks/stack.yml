@@ -28,6 +28,7 @@
     creates: "{{ base_dir }}/secrets.env"
     removes: "{{ base_dir }}/.env"
     executable: /bin/bash
+  register: secrets_migration
 
 - name: Count passwords in secrets.env
   ansible.builtin.command: grep -cE '^(PIHOLE_PASSWORD|GRAFANA_ADMIN_PASSWORD)=.+' {{ base_dir }}/secrets.env
@@ -79,6 +80,8 @@
     src: templates/env.j2
     dest: "{{ base_dir }}/.env"
     mode: "0600"
+  # The old .env still holds the passwords being moved out; its diff would print them.
+  diff: "{{ secrets_migration is not changed }}"
   notify: Apply stack
 
 - name: Load TUN module at boot
